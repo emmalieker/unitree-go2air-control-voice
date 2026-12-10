@@ -1,0 +1,10 @@
+logs/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+*.bak
+*.mov
+*.MOV
+*_backup.*

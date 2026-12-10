@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "unitree-go2air-control-voice: offline voice control for the Unitree Go2 Air robot dog over Wi-Fi"
+type: software
+authors:
+  - family-names: "Lieker"
+    given-names: "Emma L. D."
+version: 1.6.7
+date-released: 2026-12-10
+license: MIT
+keywords:
+  - unitree
+  - go2
+  - robot dog
+  - quadruped
+  - robotics
+  - webrtc
+  - vosk
+  - speech recognition
+  - multilingual
+repository-code: "https://github.com/emmalieker/unitree-go2air-control-voice"
