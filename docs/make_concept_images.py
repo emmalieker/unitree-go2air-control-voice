@@ -7,7 +7,7 @@ the GIF grid below it in the README is the command mapping).
 Run: python3 docs/make_concept_images.py [SRC_GIF_DIR] [OUT_DIR]
 Needs Pillow, the Inter font and a Japanese font (paths in the master values).
 
-Author: Emma L. D. Lieker, 2026-12-10, Version 1.1.0
+Author: Emma L. D. Lieker, 2026-12-10, Version 1.1.1
 """
 import os
 import sys
@@ -80,7 +80,7 @@ for cmd in CMDS:
 # header PNG: title + subtitle only (user, 2026-12-10: the 2x2 overview doubled the GIF grid)
 TW, TH = W * 2 + 20, 80
 ov = Image.new("RGB", (TW * S, TH * S), BG); d = ImageDraw.Draw(ov)
-d.text((TW * S // 2, 30 * S), "Say a command in English, Japanese or German", font=f(LAT, 22), fill=INK, anchor="mm")
+d.text((TW * S // 2, 30 * S), "Say a command in English, Japanese, German or many other languages", font=f(LAT, 22), fill=INK, anchor="mm")
 d.text((TW * S // 2, 58 * S), "offline speech recognition (Vosk)  →  virtual remote press over Wi-Fi  →  the Go2 acts",
        font=f(LATR, 14), fill=MUTED, anchor="mm")
 ov.save(f"{OUT}/voice_concept.png", optimize=True)
