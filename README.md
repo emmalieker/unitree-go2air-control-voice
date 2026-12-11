@@ -4,7 +4,7 @@ Control a **Unitree Go2 robot dog** with **spoken commands** ("sit" → it sits)
 
 [Vosk](https://alphacephei.com/vosk/) (offline speech recognition, [models](https://alphacephei.com/vosk/models)) runs with a **restricted grammar**: it can only output the phrases in `COMMANDS`, or `[unk]` for anything else. A command fires only when a whole utterance is exactly one phrase and every word reaches `MIN_CONF` (`MIN_CONF_SHORT` for short phrases such as "sit" or ダウン). If several languages hear a command at once, the one with the highest confidence wins (`ARBITRATE_S`), and a near tie sends nothing. It is then sent as a *virtual remote-control button press* on the `rt/wirelesscontroller` WebRTC topic, or via the Sport/light API, through [unitree_webrtc_connect](https://github.com/legion1581/unitree_webrtc_connect).
 
-![Say a command in English, Japanese or German and the Go2 acts](docs/voice_concept.png)
+![Say a command in English, Japanese, German or many other languages and the Go2 acts](docs/voice_concept.png)
 
 <table>
 <tr><td><img src="docs/voice_sit.gif" width="400" alt="sit / おすわり / Sitz -> Sit Down"></td><td><img src="docs/voice_show_me_love.gif" width="400" alt="show me love / だいすき / Hab dich lieb -> Love"></td></tr>
