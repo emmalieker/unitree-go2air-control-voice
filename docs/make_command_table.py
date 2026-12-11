@@ -5,7 +5,7 @@ Latin-script languages | other scripts (Japanese with romaji) | action GIF.
 
 Run: python3 docs/make_command_table.py   (rewrites README.md between the COMMANDS-TABLE markers)
 
-Author: Emma L. D. Lieker, 2026-12-10, Version 1.2.1
+Author: Emma L. D. Lieker, 2026-12-10 (1.2.2: 2026-12-11), Version 1.2.2
 """
 import ast
 import os
@@ -17,7 +17,7 @@ RIGHT_LANGS = ["jp", "zh", "ko", "ru", "hi"]                     # other scripts
 LANG_NAMES  = {"en": "EN", "de": "DE", "it": "IT", "es": "ES", "fr": "FR", "nl": "NL", "pt": "PT",
                "pl": "PL", "jp": "JA", "zh": "ZH", "ko": "KO", "ru": "RU", "hi": "HI"}
 GIFS        = {"Soft emergency stop": "damping.gif", "Reset / Stand up from a fall": "stand_up.gif",
-               "Sit Down": "sit_down.gif", "Locking Posture / prone": "lock_posture.gif",
+               "Sit Down": "sit_down.gif",
                "Shake Hands": "shake_hands.gif", "Greet": "greet.gif", "Love": "love.gif",
                "Stretch": "stretch.gif", "Dance": "dance.gif",
                "Pounce": "pounce.gif", "Jump Forward": "jump_forward.gif",
