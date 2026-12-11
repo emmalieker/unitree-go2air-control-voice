@@ -34,7 +34,7 @@ Default mapping: "down" -> Soft emergency stop (Damping, the dog collapses),
 "stop" -> Halt (Sport API StopMove), both ignore busy and cooldown.
 "stand up" / "reset" -> Reset (L2+X), "sit" / "sit down" -> Sit, "lie down" -> prone,
 "shake hands" / "paw" -> Shake Hands, "hello" -> Greet, "show me love" -> Love, "stretch" -> Stretch,
-"dance", "turn left", "turn right", "move forward", "move backward", "faster", "slower"
+"dance", "pounce", "jump forward", "turn left", "turn right", "move forward", "move backward", "faster", "slower"
 (move mode), "light on" / "light off".
 The other languages use their usual dog commands (e.g. sitz / platz / pfote; おすわり / ふせ / おて して).
 Phrases other than English, German and Japanese are first drafts: have a native speaker check them.
@@ -50,6 +50,7 @@ Japanese cheat sheet (kanji for reading; the script listens for the kana form; r
   大好き                 daisuki           -> Love
   伸び                   nobi              -> Stretch
   ダンス                 dansu             -> Dance (move mode)
+  とびかかれ / ジャンプ  tobikakare / janpu -> Pounce / Jump forward (move mode)
   すすめ                 susume            -> Walk forward (move mode)
   さがれ                 sagare            -> Walk backward (move mode)
   はやく / ゆっくり      hayaku / yukkuri  -> Faster / slower (while walking)
@@ -101,7 +102,7 @@ at start with the read-only motion_switcher CheckMode request (api 1001).
 Requires: pip install unitree_webrtc_connect vosk sounddevice opencv-python numpy pillow
 Run:      python3 go2_voice.py
 
-Author: Emma L. D. Lieker, 2026-12-10, Version 1.6.7
+Author: Emma L. D. Lieker, 2026-12-10, Version 1.6.8
 """
 
 # =============================================================================
@@ -247,6 +248,8 @@ COMMANDS = {
         "show me love": "Love",       # 1.5.1: longer phrase, avoids short-word misfires
         "stretch":     "Stretch",
         "dance":       "Dance",                         # move mode
+        "pounce": "Pounce",  # move mode; may only work from the physical remote (see README)
+        "jump forward": "Jump Forward",  # move mode, 1.6.8
         "turn left":   "Turn left in place",            # move mode
         "turn right":  "Turn right in place",           # move mode
         "move forward": "Walk forward",  # move mode
@@ -271,6 +274,8 @@ COMMANDS = {
         "hab dich lieb": "Love",       # 1.5.1 (was "liebe")
         "strecken":      "Stretch",
         "tanzen":        "Dance",                        # move mode
+        "schnapp": "Pounce",  # move mode, 1.6.8
+        "spring": "Jump Forward",  # move mode, 1.6.8
         "links drehen":  "Turn left in place",           # move mode
         "rechts drehen": "Turn right in place",          # move mode
         "vorwärts":            "Walk forward",  # move mode
@@ -302,6 +307,8 @@ COMMANDS = {
         # "伸び":           "Stretch",                      # nobi
         "のび":           "Stretch",                      # nobi
         "ダンス":         "Dance",                         # dansu, move mode
+        "とびかかれ": "Pounce",  # tobikakare, move mode, 1.6.8
+        "ジャンプ": "Jump Forward",  # janpu, move mode, 1.6.8
         "左回り":         "Turn left in place",            # hidari-mawari, move mode
         "右回り":         "Turn right in place",           # migi-mawari, move mode
         "すすめ":                 "Walk forward",  # susume, move mode
@@ -324,6 +331,8 @@ COMMANDS = {
         "câlin":                "Love",
         "étire toi":            "Stretch",
         "danse":                "Dance",
+        "bondis": "Pounce",  # move mode, 1.6.8
+        "saute": "Jump Forward",  # move mode, 1.6.8
         "tourne à gauche":      "Turn left in place",
         "tourne à droite":      "Turn right in place",
         "avance":              "Walk forward",  # move mode
@@ -348,6 +357,8 @@ COMMANDS = {
         "te quiero":            "Love",
         "estírate":             "Stretch",
         "baila":                "Dance",
+        "abalánzate": "Pounce",  # move mode, 1.6.8
+        "salta": "Jump Forward",  # move mode, 1.6.8
         "gira a la izquierda":  "Turn left in place",
         "gira a la derecha":    "Turn right in place",
         "adelante":            "Walk forward",  # move mode
@@ -372,6 +383,8 @@ COMMANDS = {
         "ti voglio bene":       "Love",
         "stiracchiati":         "Stretch",
         "balla":                "Dance",
+        "balza": "Pounce",  # move mode, 1.6.8
+        "salta": "Jump Forward",  # move mode, 1.6.8
         "gira a sinistra":      "Turn left in place",
         "gira a destra":        "Turn right in place",
         "avanti":              "Walk forward",  # move mode
@@ -396,6 +409,8 @@ COMMANDS = {
         "knuffel":              "Love",
         "rekken":               "Stretch",
         "dansen":               "Dance",
+        "bespring": "Pounce",  # move mode, 1.6.8
+        "spring": "Jump Forward",  # move mode, 1.6.8
         "draai links":          "Turn left in place",
         "draai rechts":         "Turn right in place",
         "vooruit":             "Walk forward",  # move mode
@@ -419,6 +434,8 @@ COMMANDS = {
         "te amo":               "Love",
         "espreguiça":           "Stretch",
         "dança":                "Dance",
+        "dá o bote": "Pounce",  # move mode, 1.6.8
+        "pula": "Jump Forward",  # move mode, 1.6.8
         "vira à esquerda":      "Turn left in place",
         "vira à direita":       "Turn right in place",
         "para frente":         "Walk forward",  # move mode
@@ -442,6 +459,8 @@ COMMANDS = {
         "kocham cię":           "Love",
         "przeciągnij się":      "Stretch",
         "tańcz":                "Dance",
+        "rzuć się": "Pounce",  # move mode, 1.6.8
+        "skacz": "Jump Forward",  # move mode, 1.6.8
         "w lewo":               "Turn left in place",
         "w prawo":              "Turn right in place",
         "naprzód":             "Walk forward",  # move mode
@@ -463,6 +482,8 @@ COMMANDS = {
         "люблю":                "Love",
         "потянись":             "Stretch",
         "танцуй":               "Dance",
+        "набросься": "Pounce",  # move mode, 1.6.8
+        "прыгай": "Jump Forward",  # move mode, 1.6.8
         "налево":               "Turn left in place",
         "направо":              "Turn right in place",
         "вперед":              "Walk forward",  # move mode
@@ -484,6 +505,8 @@ COMMANDS = {
         "我爱你":                  "Love",
         "伸懒腰":                  "Stretch",
         "跳舞":                   "Dance",
+        "扑": "Pounce",  # pu, move mode, 1.6.8
+        "跳": "Jump Forward",  # tiao, move mode, 1.6.8
         "左转":                   "Turn left in place",
         "右转":                   "Turn right in place",
         "前进":                  "Walk forward",  # move mode
@@ -505,6 +528,8 @@ COMMANDS = {
         "사랑해":                  "Love",
         "스트레칭":                 "Stretch",
         "춤춰":                   "Dance",
+        "덮쳐": "Pounce",  # deopchyeo, move mode, 1.6.8
+        "점프": "Jump Forward",  # jeompeu, move mode, 1.6.8
         "왼쪽으로 돌아":              "Turn left in place",
         "오른쪽으로 돌아":             "Turn right in place",
         "앞으로":                 "Walk forward",  # move mode
@@ -526,6 +551,8 @@ COMMANDS = {
         "प्यार":                "Love",
         "अंगड़ाई":              "Stretch",
         "नाचो":                 "Dance",
+        "झपटो": "Pounce",  # move mode, 1.6.8
+        "कूदो": "Jump Forward",  # move mode, 1.6.8
         "बाएं घूमो":            "Turn left in place",
         "दाएं घूमो":            "Turn right in place",
         "आगे":                 "Walk forward",  # move mode
@@ -584,7 +611,7 @@ ACTIONS = [
     ("Love",                           ["R2", "Y"],        "stationary", "press",  5.5),
     ("Locking Posture / prone",        ["L2", "A"],        "stationary", "press",  1.0),
     # --- move: the dog can leave its spot ------------------------------------------
-    ("Pounce",                         ["R1", "X"],        "move",       "press",  3.0),
+    ("Pounce",                         ["R1", "X"],        "move",       "press",  3.0),   # so far worked only from the physical remote
     ("Jump Forward",                   ["R1", "A"],        "move",       "press",  3.0),
     ("Dance",                          ["L1", "B"],        "move",       "press", 10.0),
     ("Turn left in place",             [],                 "move",       "turn:+1", TURN_DEG / 57.29578 / TURN_YAW_RATE),  # mapped; UNTESTED on the dog
