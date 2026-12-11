@@ -2,8 +2,8 @@
 go2_voice.py - drive the Unitree Go2 with spoken commands ("sit" -> it sits), with the same
 safety MODES and action table as go2_keyboard.py / go2_gesture.py.
 
-Audio from the laptop microphone (default) or, experimentally, the dog's own microphone
-over WebRTC (MIC_SOURCE) goes to Vosk, an offline recogniser. Vosk runs with a restricted
+Audio from the laptop (Mac) microphone (default) or, experimentally, the dog's own microphone
+over WebRTC (MIC_SOURCE; does NOT work on the Go2 Air: no audio in the 2026-12-11 test) goes to Vosk, an offline recogniser. Vosk runs with a restricted
 grammar: it can only output the phrases in COMMANDS, or "[unk]" for anything else.
 Several languages can listen at once (LANGUAGES, e.g. ["en", "jp"]): each gets its own
 model and recogniser on the same audio, and a command in any of them fires.
@@ -32,11 +32,11 @@ always starting at the slowest of WALK_SPEEDS_MPS; "faster" / "slower" change th
 While walking or turning only stop, down, the turns and the walks are taken.
 Default mapping: "down" -> Soft emergency stop (Damping, the dog collapses),
 "stop" -> Halt (Sport API StopMove), both ignore busy and cooldown.
-"stand up" / "reset" -> Reset (L2+X), "sit" / "sit down" -> Sit, "lie down" -> prone,
+"stand up" / "reset" -> Reset (L2+X), "sit" / "sit down" -> Sit,
 "shake hands" / "paw" -> Shake Hands, "hello" -> Greet, "show me love" -> Love, "stretch" -> Stretch,
 "dance", "pounce", "jump forward", "turn left", "turn right", "move forward", "move backward", "faster", "slower"
 (move mode), "light on" / "light off".
-The other languages use their usual dog commands (e.g. sitz / platz / pfote; おすわり / ふせ / おて して).
+The other languages use their usual dog commands (e.g. sitz / platz / pfote; おすわり / おて して).
 Phrases other than English, German and Japanese are first drafts: have a native speaker check them.
 
 Japanese cheat sheet (kanji for reading; the script listens for the kana form; romaji = pronunciation)
@@ -44,7 +44,6 @@ Japanese cheat sheet (kanji for reading; the script listens for the kana form; r
   止まれ / ストップ      tomare / sutoppu  -> Halt (StopMove)
   立って                 tatte             -> Stand up / Reset
   お座り                 osuwari           -> Sit
-  伏せ                   fuse              -> Lie down (prone)
   お手して               ote shite         -> Shake hands / paw
   こんにちは             konnichiwa        -> Greet
   大好き                 daisuki           -> Love
@@ -102,7 +101,7 @@ at start with the read-only motion_switcher CheckMode request (api 1001).
 Requires: pip install unitree_webrtc_connect vosk sounddevice opencv-python numpy pillow
 Run:      python3 go2_voice.py
 
-Author: Emma L. D. Lieker, 2026-12-10, Version 1.6.8
+Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11), Version 1.7.1
 """
 
 # =============================================================================
@@ -114,9 +113,11 @@ SERIAL_NUMBER  = None           # optional, if several robots are on the network
 DISCOVERY_S    = 3
 ROBOT_CONNECT  = True           # False = test recognition with the laptop mic, no robot (nothing is sent)
 
-MIC_SOURCE     = "laptop"       # "laptop" = default input; 0, 1, ... = input device number
-                                # (list: python3 -m sounddevice); "dog" = dog mic via WebRTC (EXPERIMENTAL,
-                                # unverified on the Air)
+MIC_SOURCE     = "laptop"       # (user, 2026-12-11) "laptop" = the Mac's default input; 0, 1, ... = input
+                                # device number (list: python3 -m sounddevice); "dog" = dog mic via WebRTC
+                                # (EXPERIMENTAL, does NOT work on the Go2 Air: no audio in the 2026-12-11
+                                # test; possibly Pro/EDU only, unconfirmed)
+MIC_SILENT_S   = 2.0            # status window shows the mic in red "(no audio)" after this long without sound
 LANGUAGES      = ["en", "de", "jp", "nl"]  # (user, 2026-12-10) one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
 # Only the models of the languages in LANGUAGES are downloaded (once, to ~/.cache/vosk).
 MODELS         = {"en": "vosk-model-small-en-us-0.15",   # English            40 MB
@@ -219,7 +220,7 @@ MEASURED_FINISH_S = {
     "Sit Down":                     1.2,
     "Reset / Stand up from a fall": 1.2,
     "Soft emergency stop": 1.5,
-    "Locking Posture / prone":      0.3,   # barely moves on the Air
+    # "Locking Posture / prone":      0.3,   # barely moves on the Air  # REMOVED 2026-12-11: no visible effect on our Go2 Air
     "Stretch":                      3.8,
     "Shake Hands":                  4.5,
     "Love":                         5.9,
@@ -241,7 +242,7 @@ COMMANDS = {
         "reset":       "Reset / Stand up from a fall",
         "sit":         "Sit Down",
         "sit down":    "Sit Down",                      # listed so "sit down" is not heard as "down"
-        "lie down":    "Locking Posture / prone",       # likewise
+        # "lie down":    "Locking Posture / prone",       # likewise  # REMOVED 2026-12-11
         "shake hands": "Shake Hands",
         "paw":         "Shake Hands",
         "hello":       "Greet",
@@ -266,8 +267,8 @@ COMMANDS = {
         "steh auf":      "Reset / Stand up from a fall",
         "aufstehen":     "Reset / Stand up from a fall",
         "sitz":          "Sit Down",
-        "leg dich":      "Locking Posture / prone",
-        "hinlegen":      "Locking Posture / prone",
+        # "leg dich":      "Locking Posture / prone",  # REMOVED 2026-12-11
+        # "hinlegen":      "Locking Posture / prone",  # REMOVED 2026-12-11
         "pfote":         "Shake Hands",
         "gib pfote":     "Shake Hands",
         "hallo":         "Greet",
@@ -297,7 +298,7 @@ COMMANDS = {
         # "お座り":         "Sit Down",                      # osuwari
         "おすわり":       "Sit Down",                       # osuwari
         # "伏せ":           "Locking Posture / prone",      # fuse
-        "ふせ":           "Locking Posture / prone",      # fuse
+        # "ふせ":           "Locking Posture / prone",      # fuse  # REMOVED 2026-12-11
         # "お手":           "Shake Hands",                  # ote
         # "おて":           "Shake Hands",                  # ote (too short: rarely heard, user 2026-12-10)
         "おて して":      "Shake Hands",                  # ote shite, "do paw" like "gib Pfote", 1.6.2
@@ -324,7 +325,7 @@ COMMANDS = {
         "arrête":               "Halt",
         "debout":               "Reset / Stand up from a fall",
         "assis":                "Sit Down",
-        "couché":               "Locking Posture / prone",
+        # "couché":               "Locking Posture / prone",  # REMOVED 2026-12-11
         "la patte":             "Shake Hands",
         "donne la patte":       "Shake Hands",
         "bonjour":              "Greet",
@@ -350,7 +351,7 @@ COMMANDS = {
         "levántate":            "Reset / Stand up from a fall",
         "sentado":              "Sit Down",
         "siéntate":             "Sit Down",
-        "échate":               "Locking Posture / prone",
+        # "échate":               "Locking Posture / prone",  # REMOVED 2026-12-11
         "la pata":              "Shake Hands",
         "dame la pata":         "Shake Hands",
         "hola":                 "Greet",
@@ -375,8 +376,8 @@ COMMANDS = {
         "in piedi":             "Reset / Stand up from a fall",
         "alzati":               "Reset / Stand up from a fall",
         "seduto":               "Sit Down",
-        "a terra":              "Locking Posture / prone",
-        "cuccia":               "Locking Posture / prone",
+        # "a terra":              "Locking Posture / prone",  # REMOVED 2026-12-11
+        # "cuccia":               "Locking Posture / prone",  # REMOVED 2026-12-11
         "zampa":                "Shake Hands",
         "dammi la zampa":       "Shake Hands",
         "ciao":                 "Greet",
@@ -401,15 +402,15 @@ COMMANDS = {
         "sta op":               "Reset / Stand up from a fall",
         "opstaan":              "Reset / Stand up from a fall",
         "zit":                  "Sit Down",
-        "lig":                  "Locking Posture / prone",
-        "af":                   "Locking Posture / prone",
+        # "lig":                  "Locking Posture / prone",  # REMOVED 2026-12-11
+        # "af":                   "Locking Posture / prone",  # REMOVED 2026-12-11
         "poot":                 "Shake Hands",
         "geef poot":            "Shake Hands",
         "hallo":                "Greet",
         "knuffel":              "Love",
         "rekken":               "Stretch",
         "dansen":               "Dance",
-        "bespring": "Pounce",  # move mode, 1.6.8
+        "duik": "Pounce",  # move mode; 1.7.0: "bespring" is not in the small Dutch model (other tries: "pak", "aanval")
         "spring": "Jump Forward",  # move mode, 1.6.8
         "draai links":          "Turn left in place",
         "draai rechts":         "Turn right in place",
@@ -426,7 +427,7 @@ COMMANDS = {
         "pare":                 "Halt",
         "levanta":              "Reset / Stand up from a fall",
         "senta":                "Sit Down",
-        "deita":                "Locking Posture / prone",
+        # "deita":                "Locking Posture / prone",  # REMOVED 2026-12-11
         "pata":                 "Shake Hands",
         "dá a pata":            "Shake Hands",
         "olá":                  "Greet",
@@ -451,8 +452,8 @@ COMMANDS = {
         "stój":                 "Halt",
         "wstań":                "Reset / Stand up from a fall",
         "siad":                 "Sit Down",
-        "waruj":                "Locking Posture / prone",
-        "leżeć":                "Locking Posture / prone",
+        # "waruj":                "Locking Posture / prone",  # REMOVED 2026-12-11
+        # "leżeć":                "Locking Posture / prone",  # REMOVED 2026-12-11
         "łapa":                 "Shake Hands",
         "daj łapę":             "Shake Hands",
         "cześć":                "Greet",
@@ -475,7 +476,7 @@ COMMANDS = {
         "стоп":                 "Halt",
         "встань":               "Reset / Stand up from a fall",
         "сидеть":               "Sit Down",
-        "лежать":               "Locking Posture / prone",
+        # "лежать":               "Locking Posture / prone",  # REMOVED 2026-12-11
         "лапу":                 "Shake Hands",
         "дай лапу":             "Shake Hands",
         "привет":               "Greet",
@@ -499,7 +500,7 @@ COMMANDS = {
         "停下":                   "Halt",
         "站起来":                  "Reset / Stand up from a fall",
         "坐下":                   "Sit Down",
-        "趴下":                   "Locking Posture / prone",
+        # "趴下":                   "Locking Posture / prone",  # REMOVED 2026-12-11
         "握手":                   "Shake Hands",
         "你好":                   "Greet",
         "我爱你":                  "Love",
@@ -522,7 +523,7 @@ COMMANDS = {
         "정지":                   "Halt",
         "일어나":                  "Reset / Stand up from a fall",
         "앉아":                   "Sit Down",
-        "엎드려":                  "Locking Posture / prone",
+        # "엎드려":                  "Locking Posture / prone",  # REMOVED 2026-12-11
         "손":                    "Shake Hands",
         "안녕":                   "Greet",
         "사랑해":                  "Love",
@@ -545,7 +546,7 @@ COMMANDS = {
         "खड़े हो":              "Reset / Stand up from a fall",
         "उठो":                  "Reset / Stand up from a fall",
         "बैठो":                 "Sit Down",
-        "लेट जाओ":              "Locking Posture / prone",
+        # "लेट जाओ":              "Locking Posture / prone",  # REMOVED 2026-12-11
         "हाथ मिलाओ":            "Shake Hands",
         "नमस्ते":               "Greet",
         "प्यार":                "Love",
@@ -563,6 +564,9 @@ COMMANDS = {
         "लाइट बंद":             "Head light OFF (API)",
     },
 }
+# DECOY_PHRASES: in the recogniser grammar but mapped to nothing ("ignored"), so that
+# e.g. "lie down" is not heard as "down" (= Damping) now that Lie down is not mapped.
+DECOY_PHRASES  = {"en": ["lie down"]}
 STOP_ACTIONS   = ["Soft emergency stop", "Halt"]   # ignore busy / cooldown / mode
 ESTOP_KEY, ESTOP_ACTION = "0", "Soft emergency stop"
 RESET_KEY, RESET_ACTION = "1", "Reset / Stand up from a fall"
@@ -609,7 +613,7 @@ ACTIONS = [
     ("Shake Hands",                    ["R2", "B"],        "stationary", "press",  4.0),
     ("Greet",                          ["L1", "A"],        "stationary", "press",  7.0),
     ("Love",                           ["R2", "Y"],        "stationary", "press",  5.5),
-    ("Locking Posture / prone",        ["L2", "A"],        "stationary", "press",  1.0),
+    # ("Locking Posture / prone",        ["L2", "A"],        "stationary", "press",  1.0),  # tested: no visible effect on our Air (removed 2026-12-11)
     # --- move: the dog can leave its spot ------------------------------------------
     ("Pounce",                         ["R1", "X"],        "move",       "press",  3.0),   # so far worked only from the physical remote
     ("Jump Forward",                   ["R1", "A"],        "move",       "press",  3.0),
@@ -680,8 +684,8 @@ MODE_TEXT = {
                   "PADDED clear area. Each risky command waits for key y.",
     "freeze":     "NO body motion. Only the light, obstacle avoidance and buzzer can be "
                   "sent. The dog will not move its legs or body.",
-    "stationary": "Moves IN PLACE only: stand up, sit, stretch, shake hands, greet, love, "
-                  "lie down. No walking, jumping or dancing. The body and legs WILL move.",
+    "stationary": "Moves IN PLACE only: stand up, sit, stretch, shake hands, greet, love. "
+                  "No walking, jumping or dancing. The body and legs WILL move.",
     "move":       "ALL actions enabled, including Dance, the turns and walking. The dog can leave "
                   "its spot. Use only in a large clear area. Commands are sent straight away.",
 }
@@ -729,6 +733,7 @@ _NEUTRAL   = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0, "keys": 0}
 _DT        = 1.0 / SEND_HZ
 _BLOCK     = int(ASR_RATE * BLOCK_S)
 _DOG_MIC   = MIC_SOURCE == "dog"
+_mic       = {"label": "dog (experimental, not working on Go2 Air)" if _DOG_MIC else str(MIC_SOURCE), "last": 0.0}
 _NO_SPACE  = {"jp", "zh", "ko"}                       # match these with spaces ignored
 _GREEN, _RED, _YEL, _WHITE = (0, 200, 0), (0, 0, 255), (0, 200, 255), (255, 255, 255)
 
@@ -881,6 +886,10 @@ def build_recognisers():
                 split.append(f"{p} -> {g}")
             grammar.append(g)
             (cmds.append((p, _BY_LABEL[lab.lower()])) if lab else switch.append(p))
+        for p in DECOY_PHRASES.get(lang, []):                 # heard, but does nothing
+            g = split_known(model, lang, p)
+            if g is not None:
+                grammar.append(g)
         if dropped:
             print(f"  [{lang}] dropped (not in the model vocabulary): {', '.join(dropped)}")
         if split:
@@ -1155,6 +1164,10 @@ class StatusWindow:
         d.text((12, 10), lang_txt, font=self.fonts["big"], fill=self.WHITE)
         d.text((12, 64), f"MODE: {mode.upper()}" + ("    [DRY RUN]" if DRY_RUN else ""),
                font=self.fonts["big"], fill=self.YEL)
+        live = time.monotonic() - _mic["last"] < MIC_SILENT_S
+        mic_txt = f"MIC: {_mic['label']}" + ("" if live else "  (no audio)")
+        d.text((width - 12, 72), self._fit(d, mic_txt, self.fonts["default"], width // 2), anchor="ra",
+               font=self.fonts["default"], fill=self.GREEN if live else self.RED)
         y = 104
         for lang in LANGUAGES:
             t = heard.get(lang)
@@ -1195,6 +1208,7 @@ class StatusWindow:
                                                       cv2.FONT_HERSHEY_SIMPLEX, s, c, w)
         put(lang_txt, 35, (255, 160, 40), 0.9)
         put(f"MODE: {mode.upper()}" + ("   [DRY RUN]" if DRY_RUN else ""), 75, _YEL, 0.9)
+        put(f"MIC: {_mic['label']}", 290, _WHITE, 0.5, 1)
         y = 110
         for lang in LANGUAGES:
             t = heard.get(lang)
@@ -1234,6 +1248,7 @@ def main():
             pass
 
     async def on_audio(frame):                                # dog mic: 48 kHz stereo int16
+        _mic["last"] = time.monotonic()
         ch = len(frame.layout.channels)
         mono = frame.to_ndarray().reshape(-1, ch).mean(axis=1)
         try:
@@ -1269,6 +1284,7 @@ def main():
         import sounddevice as sd
 
         def on_mic(indata, frames, t, status):
+            _mic["last"] = time.monotonic()
             try:
                 audio_q.put_nowait(bytes(indata))
             except queue.Full:
@@ -1277,6 +1293,12 @@ def main():
                                    device=None if MIC_SOURCE == "laptop" else MIC_SOURCE,
                                    callback=on_mic)
         stream.start()                                         # macOS: allow microphone access
+        try:
+            name = sd.query_devices(None if MIC_SOURCE == "laptop" else MIC_SOURCE, "input")["name"]
+        except Exception:
+            name = "?"
+        _mic["label"] = (f"laptop default: {name}" if MIC_SOURCE == "laptop" else f"device {MIC_SOURCE}: {name}")
+    print(f"Microphone: {_mic['label']}")
     threading.Thread(target=recogniser, args=(audio_q, heard_q, recs), daemon=True).start()
 
     fh = open(_LOG_PATH, "w", newline="")
