@@ -5,7 +5,7 @@ Latin-script languages | other scripts (Japanese with romaji) | action GIF.
 
 Run: python3 docs/make_command_table.py   (rewrites README.md between the COMMANDS-TABLE markers)
 
-Author: Emma L. D. Lieker, 2026-12-10, Version 1.1.0
+Author: Emma L. D. Lieker, 2026-12-10, Version 1.2.1
 """
 import ast
 import os
@@ -19,10 +19,17 @@ LANG_NAMES  = {"en": "EN", "de": "DE", "it": "IT", "es": "ES", "fr": "FR", "nl":
 GIFS        = {"Soft emergency stop": "damping.gif", "Reset / Stand up from a fall": "stand_up.gif",
                "Sit Down": "sit_down.gif", "Locking Posture / prone": "lock_posture.gif",
                "Shake Hands": "shake_hands.gif", "Greet": "greet.gif", "Love": "love.gif",
-               "Stretch": "stretch.gif", "Dance": "dance.gif"}   # in docs/actions/; others: no GIF
+               "Stretch": "stretch.gif", "Dance": "dance.gif",
+               "Pounce": "pounce.gif", "Jump Forward": "jump_forward.gif",
+               "Turn left in place": "turn_left.gif", "Turn right in place": "turn_right.gif",
+               "Walk forward": "walk_forward.gif", "Walk backward": "walk_backward.gif",
+               "Head light ON (API)": "head_light_on.png",
+               "Head light OFF (API)": "head_light_off.png"}   # in docs/actions/; others: no GIF
 GIF_HEIGHT  = 110
 NOTES       = {"Soft emergency stop": "soft e-stop: the dog collapses", "Halt": "ends a turn or walking",
-               "Dance": "move mode", "Turn left in place": "move mode",
+               "Dance": "move mode", "Jump Forward": "move mode",
+               "Pounce": "move mode; may not work over Wi-Fi (so far only from the physical remote)",
+               "Turn left in place": "move mode",
                "Turn right in place": "move mode", "Walk forward": "move mode, until stop",
                "Walk backward": "move mode, until stop", "Faster": "while walking", "Slower": "while walking",
                "Switch language": "listen to this language only"}

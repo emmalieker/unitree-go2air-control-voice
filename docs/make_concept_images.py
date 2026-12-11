@@ -1,12 +1,13 @@
 """
 make_concept_images.py - README concept images for go2_voice: a speech bubble with the
 command in English, Japanese and German -> the action GIF (rendered in the digital twin).
-Writes docs/voice_<command>.gif (animated, README size) and docs/voice_concept.png (2x2 overview).
+Writes docs/voice_<command>.gif (animated, README size) and docs/voice_concept.png (title header only;
+the GIF grid below it in the README is the command mapping).
 
 Run: python3 docs/make_concept_images.py [SRC_GIF_DIR] [OUT_DIR]
 Needs Pillow, the Inter font and a Japanese font (paths in the master values).
 
-Author: Emma L. D. Lieker, 2026-12-08, Version 1.0.0
+Author: Emma L. D. Lieker, 2026-12-10, Version 1.1.0
 """
 import os
 import sys
@@ -76,16 +77,11 @@ for cmd in CMDS:
                  duration=dur, loop=0, optimize=True)
     pick = {"sit_down": len(cards) - 1, "damping": len(cards) - 1}.get(cmd[0], len(cards) // 2)
     stills.append(cards[pick])
-# static overview PNG (2 x 2) with title
-TW, TH = W * 2 + 20, H * 2 + 90
+# header PNG: title + subtitle only (user, 2026-12-10: the 2x2 overview doubled the GIF grid)
+TW, TH = W * 2 + 20, 80
 ov = Image.new("RGB", (TW * S, TH * S), BG); d = ImageDraw.Draw(ov)
 d.text((TW * S // 2, 30 * S), "Say a command in English, Japanese or German", font=f(LAT, 22), fill=INK, anchor="mm")
 d.text((TW * S // 2, 58 * S), "offline speech recognition (Vosk)  →  virtual remote press over Wi-Fi  →  the Go2 acts",
        font=f(LATR, 14), fill=MUTED, anchor="mm")
-for k, c in enumerate(stills):
-    x, y = (5 + (k % 2) * (W + 10)) * S, (80 + (k // 2) * H) * S
-    ov.paste(c, (x, y))
-d.line([(TW * S // 2, 84 * S), (TW * S // 2, (TH - 8) * S)], fill=LINE, width=S)
-d.line([(10 * S, (80 + H) * S), ((TW - 10) * S, (80 + H) * S)], fill=LINE, width=S)
 ov.save(f"{OUT}/voice_concept.png", optimize=True)
 print("done")
