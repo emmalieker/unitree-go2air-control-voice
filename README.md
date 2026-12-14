@@ -11,7 +11,7 @@ Control a **Unitree Go2 robot dog** with **spoken commands** ("sit" → it sits)
 <tr><td><img src="docs/voice_shake_hands.gif" width="400" alt="shake hands / おて して / Pfote -> Shake Hands"></td><td><img src="docs/voice_down.gif" width="400" alt="down / ダウン / Platz -> Damping"></td></tr>
 </table>
 
-> **Status:** v1.7.1: **English, German, Dutch and Japanese** tested live by the author with the Mac's built-in microphone and the real Vosk models (2026-12-10). French, Spanish and Italian are next. The phrases for Portuguese, Polish, Russian, Chinese, Korean and Hindi are unverified first drafts. Voice walking, the turns, Pounce and Jump Forward are not yet tested by voice on the real dog. The microphone is the Mac's by default (`MIC_SOURCE = "laptop"`). The dog's own microphone (`MIC_SOURCE = "dog"`, received over WebRTC as in the library's `live_recv_audio.py` example) is **experimental and does not work on the Go2 Air** (no audio arrived in our test on 2026-12-11); it may need a Pro/EDU model (unconfirmed).
+> **Status:** v1.7.2 (1.7.2 adds Windows fonts and a UTF-8 log; not yet run on Windows). **English, German, Dutch and Japanese** tested live by the author with the Mac's built-in microphone and the real Vosk models (2026-12-10). French, Spanish and Italian are next. The phrases for Portuguese, Polish, Russian, Chinese, Korean and Hindi are unverified first drafts. Voice walking, the turns, Pounce and Jump Forward are not yet tested by voice on the real dog. The microphone is the Mac's by default (`MIC_SOURCE = "laptop"`). The dog's own microphone (`MIC_SOURCE = "dog"`, received over WebRTC as in the library's `live_recv_audio.py` example) is **experimental and does not work on the Go2 Air** (no audio arrived in our test on 2026-12-11); it may need a Pro/EDU model (unconfirmed).
 
 ## Languages
 
@@ -141,8 +141,9 @@ The `ACTIONS` table lists every action we know of (the same table as the keyboar
 ## Test in the digital twin (MuJoCo)
 
 ```bash
-./run_with_twin.sh          # start the twin first: mjpython go2_twin.py (in ../unitree-go2air-digital-twin)
+python run_with_twin.py      # macOS and Windows: starts the twin if none is running, then this script
 ```
+Use your venv's Python, e.g. `~/.venvs/go2/bin/python run_with_twin.py` (macOS) or `..\.venv\Scripts\python run_with_twin.py` (Windows).
 
 The script is unchanged; the twin replaces the robot connection, and your laptop microphone still does the listening.
 
@@ -165,6 +166,10 @@ Everything is set in the **MASTER VALUES** block at the top of `go2_voice.py`: c
 ## Author
 
 Emma L. D. Lieker, 2026-12-11, version 1.7.1
+
+## Acknowledgements
+
+Thanks to ARAYA Inc., Tokyo, Japan, for letting me use their Unitree Go2 Air to develop and test these scripts.
 
 ## License and citation
 
