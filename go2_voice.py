@@ -99,9 +99,9 @@ Sport API numbers depend on the dog's motion mode ("normal" / "mcf"), read once
 at start with the read-only motion_switcher CheckMode request (api 1001).
 
 Requires: pip install unitree_webrtc_connect vosk sounddevice opencv-python numpy pillow
-Run:      python3 go2_voice.py
+Run:      python go2_voice.py        (digital twin: python run_with_twin.py; macOS or Windows)
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11), Version 1.7.1
+Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11, 1.7.2: 2026-12-13), Version 1.7.2
 """
 
 # =============================================================================
@@ -113,12 +113,15 @@ SERIAL_NUMBER  = None           # optional, if several robots are on the network
 DISCOVERY_S    = 3
 ROBOT_CONNECT  = True           # False = test recognition with the laptop mic, no robot (nothing is sent)
 
-MIC_SOURCE     = "laptop"       # (user, 2026-12-11) "laptop" = the Mac's default input; 0, 1, ... = input
+MIC_SOURCE     = "laptop"       # (user, 2026-12-11) "laptop" = the computer's default input; 0, 1, ... = input
                                 # device number (list: python3 -m sounddevice); "dog" = dog mic via WebRTC
                                 # (EXPERIMENTAL, does NOT work on the Go2 Air: no audio in the 2026-12-11
                                 # test; possibly Pro/EDU only, unconfirmed)
 MIC_SILENT_S   = 2.0            # status window shows the mic in red "(no audio)" after this long without sound
-LANGUAGES      = ["en", "de", "jp", "nl"]  # (user, 2026-12-10) one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
+LANGUAGES      = ["en", "jp", "fr", "pl"] # one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
+# "all"
+# ["en", "de", "jp", "nl"]
+# ["en", "de", "jp", "fr", "es", "it", "nl", "pt", "pl", "ru", "zh", "ko", "hi"]
 # Only the models of the languages in LANGUAGES are downloaded (once, to ~/.cache/vosk).
 MODELS         = {"en": "vosk-model-small-en-us-0.15",   # English            40 MB
                   "de": "vosk-model-small-de-0.15",      # German             45 MB
@@ -187,18 +190,22 @@ CMD_COL_W_PX   = 420            # width of one language column
 CMD_COLS_PER_ROW = 4            # more active languages wrap into a second block
 SAY_RGB        = (80, 220, 80)  # colour of the words to say (green); the action after "->" keeps its colour
 FONT_PX        = 16             # text size in the command list (Pillow; pip install pillow)
-FONT_FILES = {                  # first file that exists is used; macOS paths first, then Linux
+FONT_FILES = {                  # first file that exists is used: macOS, Windows, then Linux
     "default": ["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/Library/Fonts/Arial Unicode.ttf",
                 "/System/Library/Fonts/Helvetica.ttc",
+                "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/segoeui.ttf",
                 "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
                 "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],
     "jp": ["/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc",
+           "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/msgothic.ttc",
            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"],
     "zh": ["/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/PingFang.ttc",
+           "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/simsun.ttc",
            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"],
-    "ko": ["/System/Library/Fonts/AppleSDGothicNeo.ttc", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"],
+    "ko": ["/System/Library/Fonts/AppleSDGothicNeo.ttc", "C:/Windows/Fonts/malgun.ttf", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"],
     "hi": ["/System/Library/Fonts/Kohinoor.ttc",
-           "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc"],
+           "/System/Library/Fonts/Supplemental/Devanagari Sangam MN.ttc",
+           "C:/Windows/Fonts/Nirmala.ttc", "C:/Windows/Fonts/Nirmala.ttf"],
 }
 
 DRY_RUN        = False          # True = recognise + display only; commands send nothing (keys still send)
@@ -249,8 +256,8 @@ COMMANDS = {
         "show me love": "Love",       # 1.5.1: longer phrase, avoids short-word misfires
         "stretch":     "Stretch",
         "dance":       "Dance",                         # move mode
-        "pounce": "Pounce",  # move mode; may only work from the physical remote (see README)
-        "jump forward": "Jump Forward",  # move mode, 1.6.8
+        "pounce":      "Pounce",  # move mode; may only work from the physical remote (see README)
+        "jump forward":"Jump Forward",  # move mode, 1.6.8
         "turn left":   "Turn left in place",            # move mode
         "turn right":  "Turn right in place",           # move mode
         "move forward": "Walk forward",  # move mode
@@ -275,8 +282,8 @@ COMMANDS = {
         "hab dich lieb": "Love",       # 1.5.1 (was "liebe")
         "strecken":      "Stretch",
         "tanzen":        "Dance",                        # move mode
-        "schnapp": "Pounce",  # move mode, 1.6.8
-        "spring": "Jump Forward",  # move mode, 1.6.8
+        "schnapp":       "Pounce",  # move mode, 1.6.8
+        "spring":        "Jump Forward",  # move mode, 1.6.8
         "links drehen":  "Turn left in place",           # move mode
         "rechts drehen": "Turn right in place",          # move mode
         "vorwärts":            "Walk forward",  # move mode
@@ -308,8 +315,8 @@ COMMANDS = {
         # "伸び":           "Stretch",                      # nobi
         "のび":           "Stretch",                      # nobi
         "ダンス":         "Dance",                         # dansu, move mode
-        "とびかかれ": "Pounce",  # tobikakare, move mode, 1.6.8
-        "ジャンプ": "Jump Forward",  # janpu, move mode, 1.6.8
+        "とびかかれ":       "Pounce",  # tobikakare, move mode, 1.6.8
+        "ジャンプ":         "Jump Forward",  # janpu, move mode, 1.6.8
         "左回り":         "Turn left in place",            # hidari-mawari, move mode
         "右回り":         "Turn right in place",           # migi-mawari, move mode
         "すすめ":                 "Walk forward",  # susume, move mode
@@ -332,8 +339,8 @@ COMMANDS = {
         "câlin":                "Love",
         "étire toi":            "Stretch",
         "danse":                "Dance",
-        "bondis": "Pounce",  # move mode, 1.6.8
-        "saute": "Jump Forward",  # move mode, 1.6.8
+        "bondis":               "Pounce",  # move mode, 1.6.8
+        "saute":                "Jump Forward",  # move mode, 1.6.8
         "tourne à gauche":      "Turn left in place",
         "tourne à droite":      "Turn right in place",
         "avance":              "Walk forward",  # move mode
@@ -358,8 +365,8 @@ COMMANDS = {
         "te quiero":            "Love",
         "estírate":             "Stretch",
         "baila":                "Dance",
-        "abalánzate": "Pounce",  # move mode, 1.6.8
-        "salta": "Jump Forward",  # move mode, 1.6.8
+        "abalánzate":           "Pounce",  # move mode, 1.6.8
+        "salta":                "Jump Forward",  # move mode, 1.6.8
         "gira a la izquierda":  "Turn left in place",
         "gira a la derecha":    "Turn right in place",
         "adelante":            "Walk forward",  # move mode
@@ -384,8 +391,8 @@ COMMANDS = {
         "ti voglio bene":       "Love",
         "stiracchiati":         "Stretch",
         "balla":                "Dance",
-        "balza": "Pounce",  # move mode, 1.6.8
-        "salta": "Jump Forward",  # move mode, 1.6.8
+        "balza":                "Pounce",  # move mode, 1.6.8
+        "salta":                "Jump Forward",  # move mode, 1.6.8
         "gira a sinistra":      "Turn left in place",
         "gira a destra":        "Turn right in place",
         "avanti":              "Walk forward",  # move mode
@@ -410,8 +417,8 @@ COMMANDS = {
         "knuffel":              "Love",
         "rekken":               "Stretch",
         "dansen":               "Dance",
-        "duik": "Pounce",  # move mode; 1.7.0: "bespring" is not in the small Dutch model (other tries: "pak", "aanval")
-        "spring": "Jump Forward",  # move mode, 1.6.8
+        "duik":                 "Pounce",  # move mode; 1.7.0: "bespring" is not in the small Dutch model (other tries: "pak", "aanval")
+        "spring":               "Jump Forward",  # move mode, 1.6.8
         "draai links":          "Turn left in place",
         "draai rechts":         "Turn right in place",
         "vooruit":             "Walk forward",  # move mode
@@ -435,8 +442,8 @@ COMMANDS = {
         "te amo":               "Love",
         "espreguiça":           "Stretch",
         "dança":                "Dance",
-        "dá o bote": "Pounce",  # move mode, 1.6.8
-        "pula": "Jump Forward",  # move mode, 1.6.8
+        "dá o bote":            "Pounce",  # move mode, 1.6.8
+        "pula":                 "Jump Forward",  # move mode, 1.6.8
         "vira à esquerda":      "Turn left in place",
         "vira à direita":       "Turn right in place",
         "para frente":         "Walk forward",  # move mode
@@ -483,8 +490,8 @@ COMMANDS = {
         "люблю":                "Love",
         "потянись":             "Stretch",
         "танцуй":               "Dance",
-        "набросься": "Pounce",  # move mode, 1.6.8
-        "прыгай": "Jump Forward",  # move mode, 1.6.8
+        "набросься":            "Pounce",  # move mode, 1.6.8
+        "прыгай":               "Jump Forward",  # move mode, 1.6.8
         "налево":               "Turn left in place",
         "направо":              "Turn right in place",
         "вперед":              "Walk forward",  # move mode
@@ -506,8 +513,8 @@ COMMANDS = {
         "我爱你":                  "Love",
         "伸懒腰":                  "Stretch",
         "跳舞":                   "Dance",
-        "扑": "Pounce",  # pu, move mode, 1.6.8
-        "跳": "Jump Forward",  # tiao, move mode, 1.6.8
+        "扑":                     "Pounce",  # pu, move mode, 1.6.8
+        "跳":                     "Jump Forward",  # tiao, move mode, 1.6.8
         "左转":                   "Turn left in place",
         "右转":                   "Turn right in place",
         "前进":                  "Walk forward",  # move mode
@@ -529,8 +536,8 @@ COMMANDS = {
         "사랑해":                  "Love",
         "스트레칭":                 "Stretch",
         "춤춰":                   "Dance",
-        "덮쳐": "Pounce",  # deopchyeo, move mode, 1.6.8
-        "점프": "Jump Forward",  # jeompeu, move mode, 1.6.8
+        "덮쳐":                     "Pounce",  # deopchyeo, move mode, 1.6.8
+        "점프":                     "Jump Forward",  # jeompeu, move mode, 1.6.8
         "왼쪽으로 돌아":              "Turn left in place",
         "오른쪽으로 돌아":             "Turn right in place",
         "앞으로":                 "Walk forward",  # move mode
@@ -552,8 +559,8 @@ COMMANDS = {
         "प्यार":                "Love",
         "अंगड़ाई":              "Stretch",
         "नाचो":                 "Dance",
-        "झपटो": "Pounce",  # move mode, 1.6.8
-        "कूदो": "Jump Forward",  # move mode, 1.6.8
+        "झपटो":               "Pounce",  # move mode, 1.6.8
+        "कूदो":                "Jump Forward",  # move mode, 1.6.8
         "बाएं घूमो":            "Turn left in place",
         "दाएं घूमो":            "Turn right in place",
         "आगे":                 "Walk forward",  # move mode
@@ -1301,7 +1308,7 @@ def main():
     print(f"Microphone: {_mic['label']}")
     threading.Thread(target=recogniser, args=(audio_q, heard_q, recs), daemon=True).start()
 
-    fh = open(_LOG_PATH, "w", newline="")
+    fh = open(_LOG_PATH, "w", newline="", encoding="utf-8")   # UTF-8 on Windows too (Japanese, Hindi ...)
     log = csv.writer(fh)
     log.writerow(["wall_time", "topic", "data_json", "note"])
     sender = Sender(conn, log, state) if conn else None
