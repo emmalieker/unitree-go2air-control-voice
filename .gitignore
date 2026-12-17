@@ -8,3 +8,6 @@ venv/
 *.mov
 *.MOV
 *_backup.*
+
+# dev-only helper scripts, never published
+Misc/

@@ -47,7 +47,7 @@ The **Go2 voice control** window always shows the listening language (top banner
 
 ## All commands in every language
 
-Every phrase the script listens for, per action. Say the phrase exactly as written (case does not matter). Only the languages in `LANGUAGES` are active. Phrases a model does not know are dropped at start-up, and the script prints which ones. This table is generated from `COMMANDS` by `docs/make_command_table.py`.
+Every phrase the script listens for, per action. Say the phrase exactly as written (case does not matter). Only the languages in `LANGUAGES` are active. Phrases a model does not know are dropped at start-up, and the script prints which ones.
 
 <!-- COMMANDS-TABLE:START -->
 <table>
