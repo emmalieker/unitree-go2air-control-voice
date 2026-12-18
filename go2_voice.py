@@ -34,7 +34,7 @@ Default mapping: "down" -> Soft emergency stop (Damping, the dog collapses),
 "stop" -> Halt (Sport API StopMove), both ignore busy and cooldown.
 "stand up" / "reset" -> Reset (L2+X), "sit" / "sit down" -> Sit,
 "shake hands" / "paw" -> Shake Hands, "hello" -> Greet, "show me love" -> Love, "stretch" -> Stretch,
-"dance", "pounce", "jump forward", "turn left", "turn right", "move forward", "move backward", "faster", "slower"
+"dance", "pounce" / "high five", "jump forward", "turn left", "turn right", "move forward", "move backward", "faster", "slower"
 (move mode), "light on" / "light off".
 The other languages use their usual dog commands (e.g. sitz / platz / pfote; おすわり / おて して).
 Phrases other than English, German and Japanese are first drafts: have a native speaker check them.
@@ -101,7 +101,7 @@ at start with the read-only motion_switcher CheckMode request (api 1001).
 Requires: pip install unitree_webrtc_connect vosk sounddevice opencv-python numpy pillow
 Run:      python go2_voice.py        (digital twin: python run_with_twin.py; macOS or Windows)
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11, 1.7.2: 2026-12-13), Version 1.7.2
+Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11, 1.7.2: 2026-12-13; 1.7.3-1.7.6: 2026-12-17), Version 1.7.6
 """
 
 # =============================================================================
@@ -118,7 +118,7 @@ MIC_SOURCE     = "laptop"       # (user, 2026-12-11) "laptop" = the computer's d
                                 # (EXPERIMENTAL, does NOT work on the Go2 Air: no audio in the 2026-12-11
                                 # test; possibly Pro/EDU only, unconfirmed)
 MIC_SILENT_S   = 2.0            # status window shows the mic in red "(no audio)" after this long without sound
-LANGUAGES      = ["en", "jp", "fr", "pl"] # one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
+LANGUAGES      = ["en", "jp"] # one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
 # "all"
 # ["en", "de", "jp", "nl"]
 # ["en", "de", "jp", "fr", "es", "it", "nl", "pt", "pl", "ru", "zh", "ko", "hi"]
@@ -190,6 +190,33 @@ CMD_COL_W_PX   = 420            # width of one language column
 CMD_COLS_PER_ROW = 4            # more active languages wrap into a second block
 SAY_RGB        = (80, 220, 80)  # colour of the words to say (green); the action after "->" keeps its colour
 FONT_PX        = 16             # text size in the command list (Pillow; pip install pillow)
+# Command list (1.7.5, user): one row per action (all its phrases: "sit" / "sit down"), the same row in
+# every language, a twin render left of each row and no action text.
+CMD_GROUPS     = [("Walk forward", "Walk backward"), ("Turn left in place", "Turn right in place"),
+                  ("Head light ON (API)", "Head light OFF (API)"), ("Faster", "Slower")]   # actions sharing one row
+CMD_ROW_AFTER  = {"Halt": "Faster"}   # row placed right under another row (user: move, faster/slower, stop)
+SHOW_THUMBS    = True           # twin render left of each row
+THUMB_PX       = 34             # row height = render height (px); every render sits in a box 2 x THUMB_PX wide
+THUMB_AREA_PX  = 1000           # every render scaled to about this many px of dog (about the Shake Hands size, user)
+THUMB_NONE     = ("Faster",)    # rows without a render (text stays aligned; user: obvious, render confusing)
+THUMB_KEEP_SCALE = ("Greet", "Love")   # unusual upright poses: keep the true scale instead (THUMB_STAND_FRAC)
+THUMB_STAND_FRAC = 0.80         # true scale: a standing dog is this share of THUMB_PX tall
+THUMB_DIR      = "docs/actions" # renders: <name>.gif (one frame) or <name>.png, relative to this script
+THUMB_FILES    = {              # action -> (file name without extension, frame: "first" | "mid" | "last" | frame number)
+    "Soft emergency stop": ("damping", "last"), "Halt": ("stand_up", "last"),
+    "Reset / Stand up from a fall": ("stand_up", "mid"), "Sit Down": ("sit_down", "last"),
+    "Stretch": ("stretch", "mid"), "Shake Hands": ("shake_hands", "mid"), "Greet": ("greet", "mid"),
+    "Love": ("love", "mid"), "Pounce": ("pounce", 20), "Jump Forward": ("jump_forward", "mid"),
+    "Dance": ("dance", "mid"), "Turn left in place": ("walk_forward", "first"),   # 3/4 view + floor ring
+    "Walk forward": ("turn_left", "first"),                                       # side view + arrow
+    "Head light ON (API)": ("head_light_on", "first")}
+THUMB_ARROWS   = {"Walk forward": "fwd_back", "Turn left in place": "turn",
+                  "Head light ON (API)": "beam", "Jump Forward": "jump"}   # jump = curved arrow over the dog   # fwd_back = double arrow under the feet, turn = ring
+                                                   # around the feet, beam = light from the head lamp
+THUMB_ARROW_RGB = (255, 200, 0)
+THUMB_BEAM_RGBA = (255, 230, 60, 150)   # light beam colour (translucent yellow)
+THUMB_BEAM_PX  = (14, 4, 6)    # beam length, half-width up and down at its end (px; user: smaller)
+THUMB_LAMP_FRAC = (0.94, 0.31)  # head lamp position in head_light_on.png, as a share of the dog's bounding box
 FONT_FILES = {                  # first file that exists is used: macOS, Windows, then Linux
     "default": ["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/Library/Fonts/Arial Unicode.ttf",
                 "/System/Library/Fonts/Helvetica.ttc",
@@ -257,6 +284,7 @@ COMMANDS = {
         "stretch":     "Stretch",
         "dance":       "Dance",                         # move mode
         "pounce":      "Pounce",  # move mode; may only work from the physical remote (see README)
+        "high five":   "Pounce",  # 1.7.6 (user): second English phrase
         "jump forward":"Jump Forward",  # move mode, 1.6.8
         "turn left":   "Turn left in place",            # move mode
         "turn right":  "Turn right in place",           # move mode
@@ -714,6 +742,18 @@ import threading
 from datetime import datetime
 
 import cv2
+
+_WIN_RECT = os.environ.get("GO2_WIN_RECT")   # demo launcher: "x,y,w,h" (screen points) for this script's window
+if _WIN_RECT:   # every frame is letterboxed to the slot, so the window opens at exactly that size (no refit)
+    _WX, _WY, _WW, _WH = map(int, _WIN_RECT.split(",")); _WH = max(_WH - 28, 100)   # 28 pt title bar
+    _imshow0, _placed = cv2.imshow, set()
+    def _imshow_fit(name, img):
+        ih, iw = img.shape[:2]; s = min(_WW / iw, _WH / ih)
+        img = cv2.resize(img, (max(1, int(iw * s)), max(1, int(ih * s))))
+        py, px = _WH - img.shape[0], _WW - img.shape[1]
+        _imshow0(name, cv2.copyMakeBorder(img, py // 2, py - py // 2, px // 2, px - px // 2, cv2.BORDER_CONSTANT, value=0))
+        if name not in _placed: _placed.add(name); cv2.moveWindow(name, _WX, _WY)
+    cv2.imshow = _imshow_fit
 import numpy as np
 import vosk
 try:
@@ -1061,7 +1101,7 @@ class StatusWindow:
         self.recs = {r["lang"]: r for r in recs}
         self.romaji = _romaji_from_source() if SHOW_ROMAJI else {}
         self.pil = Image is not None
-        self.fonts, self._panel_key, self._panel = {}, None, None
+        self.fonts, self._panel_key, self._panel, self._thumbs = {}, None, None, {}
         if self.pil:
             self.fonts["default"] = self._font("default", FONT_PX)
             self.fonts["big"] = self._font("default", 30)
@@ -1099,16 +1139,130 @@ class StatusWindow:
         x = xy[0] + d.textlength(say, font=font)
         d.text((x, xy[1]), self._fit(d, arrow + rest, font, max(0, width - (x - xy[0]))), font=font, fill=colour)
 
-    def _column(self, lang, mode, locked=None):
-        """[(text, colour)] for one language: stops first (red), allowed commands, switch phrase."""
-        r, out = self.recs[lang], [(f"{lang.upper()}  {LANG_NAMES.get(lang, '')}", self.YEL)]
-        fmt = lambda p, lab: (f'"{p}"' + (f" ({self.romaji[p]})" if lang == "jp" and p in self.romaji else "")
-                              + f"  ->  {_short(lab)}")
-        out += [(fmt(p, row[0]), self.RED) for p, row in r["cmds"] if row in _STOPS]
-        out += [(fmt(p, row[0]), self.WHITE) for p, row in r["cmds"]
-                if row not in _STOPS and allowed(row[2], mode)]
+    def _slots(self, mode, langs):
+        """Rows shared by all language columns: [(labels, colour)], stops first, then ACTIONS order."""
+        group_of = {lab: g for g in CMD_GROUPS for lab in g}
+        used = {row[0] for l in langs for _, row in self.recs[l]["cmds"]}
+        slots, seen = [], set()
+        for row in ACTIONS:
+            lab = row[0]
+            if lab not in used or lab in seen or not (row in _STOPS or allowed(row[2], mode)):
+                continue
+            g = tuple(x for x in group_of.get(lab, (lab,)) if x in used)
+            seen.update(g)
+            slots.append((g, self.RED if row in _STOPS else self.WHITE))
+        slots.sort(key=lambda sl: sl[1] != self.RED)                # stops first (stable)
+        for lab, after in CMD_ROW_AFTER.items():                    # move rows under another row
+            mine = [sl for sl in slots if lab in sl[0]]
+            if mine and any(after in sl[0] for sl in slots):
+                slots.remove(mine[0])
+                i = next(i for i, sl in enumerate(slots) if after in sl[0])
+                slots.insert(i + 1, mine[0])
+        return slots
+
+    def _column(self, lang, slots, locked=None):
+        """[(text, colour, thumb label or None)] for one language, one entry per slot (may be empty)."""
+        r = self.recs[lang]
+        q = lambda p: f'"{p}"' + (f" ({self.romaji[p]})" if lang == "jp" and p in self.romaji else "")
+        out = [(f"{lang.upper()}  {LANG_NAMES.get(lang, '')}", self.YEL, None)]
+        for labs, col in slots:
+            ps = [p for lab in labs for p, row in r["cmds"] if row[0] == lab]
+            out.append((" / ".join(q(p) for p in ps), SAY_RGB if col == self.WHITE else col, labs[0]))
         if LANG_SWITCH and len(LANGUAGES) > 1 and locked is None:
-            out += [row for p in r["switch"] for row in self._switch_rows(lang, p)]
+            out += [(t, c, None) for p in r["switch"] for t, c in self._switch_rows(lang, p)]
+        return out
+
+    @staticmethod
+    def _floor_ring(d, cx, cy, rx, ry, a0, a1, c, lw):
+        """Part of a floor ellipse (degrees, 0 = right, 90 = towards the viewer)."""
+        d.arc([cx - rx, cy - ry, cx + rx, cy + ry], a0, a1, fill=c, width=lw)
+
+    def _thumb(self, label):
+        """Twin render on a fixed 2*THUMB_PX x THUMB_PX canvas, feet on one line, standing height
+        THUMB_STAND_FRAC * THUMB_PX in every render, plus arrows (cached; None if missing)."""
+        if label in self._thumbs:
+            return self._thumbs[label]
+        if label in THUMB_NONE:
+            self._thumbs[label] = None
+            return None
+        out = None
+        name, which = THUMB_FILES.get(label, (re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_"), "mid"))
+        folder = THUMB_DIR if os.path.isabs(THUMB_DIR) else os.path.join(_HERE, THUMB_DIR)
+        for ext in (".gif", ".png"):
+            path = os.path.join(folder, name + ext)
+            if not os.path.exists(path):
+                continue
+            try:
+                g = Image.open(path)
+                n = getattr(g, "n_frames", 1)
+                ref = g.convert("RGBA").getchannel("A").getbbox()      # frame 0 = standing: sets the scale
+                g.seek(min(which, n - 1) if isinstance(which, int) else {"first": 0, "last": n - 1}.get(which, n // 2))
+                im = g.convert("RGBA")
+                box = im.getchannel("A").getbbox() or (0, 0, im.width, im.height)
+                im = im.crop(box)
+                W, H, foot = 2 * THUMB_PX, THUMB_PX, THUMB_PX - 5
+                k = THUMB_STAND_FRAC * THUMB_PX / max(1, ref[3] - ref[1])
+                if label not in THUMB_KEEP_SCALE:                         # same visual size for all
+                    k = math.sqrt(THUMB_AREA_PX / max(1, im.width * im.height))
+                if THUMB_ARROWS.get(label) == "jump":
+                    k *= 0.8                                              # room for the arrow above
+                k = min(k, (foot - 1) / im.height, (W - 4) / im.width)  # tall poses still fit
+                im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+                kind = THUMB_ARROWS.get(label)
+                x = (W - im.width) // 2                                   # centred like every render
+                xy = (x, foot - im.height)
+                extra = {"beam": THUMB_BEAM_PX[0], "jump": 6}.get(kind, 0)   # may reach into the text gap
+                out = Image.new("RGBA", (W + extra, H), (0, 0, 0, 0))
+                d = ImageDraw.Draw(out)
+                c, lw = THUMB_ARROW_RGB + (255,), max(2, H // 14)
+                cx, rx, ry = x + im.width / 2, min(W / 2 - 2, im.width * 0.62), 4
+                if kind == "turn":                                       # back half of the ring
+                    self._floor_ring(d, cx, foot - 1, rx, ry, 180, 360, c, lw)
+                out.alpha_composite(im, xy)
+                d = ImageDraw.Draw(out)
+                if kind == "turn":                                       # front half + arrowheads
+                    self._floor_ring(d, cx, foot - 1, rx, ry, 0, 70, c, lw)
+                    self._floor_ring(d, cx, foot - 1, rx, ry, 110, 180, c, lw)
+                    for ang, sgn in ((70, 1), (110, -1)):
+                        t = math.radians(ang)
+                        px, py = cx + rx * math.cos(t), foot - 1 + ry * math.sin(t)
+                        d.polygon([(px - sgn * 6, py - 3), (px - sgn * 6, py + 4), (px + sgn * 1, py)], fill=c)
+                elif kind == "fwd_back":                                 # double arrow under the feet
+                    y, a = foot + 2, 5
+                    x0, x1 = max(1, xy[0] - 2), min(W - 2, xy[0] + im.width + 2)
+                    d.line([(x0 + a, y), (x1 - a, y)], fill=c, width=lw)
+                    d.polygon([(x0, y), (x0 + a + 1, y - 3), (x0 + a + 1, y + 3)], fill=c)
+                    d.polygon([(x1, y), (x1 - a - 1, y - 3), (x1 - a - 1, y + 3)], fill=c)
+                elif kind == "jump":                                     # curved arrow: up over the dog, down in front
+                    top = xy[1]
+                    p0 = (xy[0] + im.width * 0.1, top - 1)
+                    p2 = (xy[0] + im.width + 5, top + im.height * 0.4)
+                    p1 = ((p0[0] + p2[0]) / 2 - 2, top - 13)
+                    pts = [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+                            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
+                           for t in (i / 16 for i in range(17))]
+                    d.line(pts[:-2], fill=c, width=lw, joint="curve")
+                    (ax, ay), (bx, by) = pts[-3], pts[-1]
+                    L = math.hypot(bx - ax, by - ay) or 1
+                    ux, uy = (bx - ax) / L, (by - ay) / L
+                    d.polygon([(bx, by), (bx - 6 * ux - 3.5 * uy, by - 6 * uy + 3.5 * ux),
+                               (bx - 6 * ux + 3.5 * uy, by - 6 * uy - 3.5 * ux)], fill=c)
+                elif kind == "beam":                                     # light cone from the head lamp
+                    lx = xy[0] + THUMB_LAMP_FRAC[0] * im.width
+                    ly = xy[1] + THUMB_LAMP_FRAC[1] * im.height
+                    beam = Image.new("RGBA", out.size, (0, 0, 0, 0))
+                    ImageDraw.Draw(beam).polygon([(lx, ly), (lx + THUMB_BEAM_PX[0], ly - THUMB_BEAM_PX[1]),
+                                                  (lx + THUMB_BEAM_PX[0], ly + THUMB_BEAM_PX[2])],
+                                                 fill=THUMB_BEAM_RGBA)
+                    out.alpha_composite(beam)
+                    ImageDraw.Draw(out).ellipse([lx - 1.5, ly - 1.5, lx + 1.5, ly + 1.5], fill=(255, 255, 220, 255))
+            except Exception as e:
+                print(f"Status window: render '{name}' failed: {e}")
+                out = None
+            break
+        if out is None:
+            print(f"Status window: no render for '{label}' ({name}.gif/.png in {THUMB_DIR})")
+        self._thumbs[label] = out
         return out
 
     def _switch_rows(self, lang, p):
@@ -1136,21 +1290,36 @@ class StatusWindow:
         if key == self._panel_key:
             return self._panel
         langs = LANGUAGES if active == "all" else [active]
-        cols = [(l, [(t, c, l) for t, c in self._column(l, mode, None if active == "all" else l)]) for l in langs]
+        slots = self._slots(mode, langs)
+        cols = [(l, [(t, c, th, l) for t, c, th in self._column(l, slots, None if active == "all" else l)])
+                for l in langs]
         if active != "all":
-            cols[0][1].extend([("", self.GREY, active)] + self._others(active))
-        lh = FONT_PX + 6
+            cols[0][1].extend([("", self.GREY, None, active)] + [(t, c, None, fl) for t, c, fl in self._others(active)])
+        thumbs = SHOW_THUMBS and Image is not None
+        tw = 2 * THUMB_PX if thumbs else 0                         # render column width
+        lh_txt = FONT_PX + 6
+        lh_row = max(lh_txt, THUMB_PX + 4) if thumbs else lh_txt
+        heights = lambda col: [lh_row if th else lh_txt for _, _, th, _ in col]
         blocks = [cols[i:i + CMD_COLS_PER_ROW] for i in range(0, len(cols), CMD_COLS_PER_ROW)]
-        h = 34 + sum(max(len(c) for _, c in b) * lh + 10 for b in blocks)
+        h = 34 + sum(max(sum(heights(c)) for _, c in b) + 10 for b in blocks)
         img = Image.new("RGB", (width, h), (40, 40, 40))
         d = ImageDraw.Draw(img)
         d.text((10, 6), f"Say (allowed in {mode.upper()} mode):", font=self.fonts["default"], fill=self.GREY)
         y = 34
         for b in blocks:
             for k, (lang, col) in enumerate(b):
-                for n, (t, c, fl) in enumerate(col):
-                    self._say_line(d, (10 + k * CMD_COL_W_PX, y + n * lh), t, self.fonts[fl], c, CMD_COL_W_PX - 16)
-            y += max(len(c) for _, c in b) * lh + 10
+                x0, yy = 10 + k * CMD_COL_W_PX, y
+                for (t, c, th, fl), rh in zip(col, heights(col)):
+                    tx, ty = x0, yy + (rh - lh_txt) // 2
+                    if th and thumbs:
+                        im = self._thumb(th)
+                        if im is not None:
+                            img.paste(im, (x0, yy + 2), im)
+                        tx = x0 + tw + 6
+                    if t:
+                        self._say_line(d, (tx, ty), t, self.fonts[fl], c, CMD_COL_W_PX - 16 - (tx - x0))
+                    yy += rh
+            y += max(sum(heights(c)) for _, c in b) + 10
         self._panel_key, self._panel = key, img
         return img
 
