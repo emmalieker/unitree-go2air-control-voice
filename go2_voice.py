@@ -24,7 +24,9 @@ words it knows. List only ONE spelling per pronunciation: two spellings of the s
 Language switching (LANG_SWITCH): the dog starts listening to all LANGUAGES (LANG_START).
 "i speak english" / "ich spreche deutsch" / にほんご はなします (nihongo hanashimasu) ...
 (LANG_WORDS) switches to that language only, until another "I speak ..." phrase or key l.
-The stop phrases of every loaded language keep working (STOPS_ANY_LANGUAGE).
+While locked, the other languages really listen only for their "I speak ..." phrase (LOCKED_OTHERS
+"switch", 1.7.7): they can no longer fire commands or stops (English speech heard as Japanese
+ダウン -> Damping). "switch_stop" also keeps their stop phrases, "off" = only key l switches back.
 The window always shows the language at the top and the phrases allowed right now.
 
 Walking (move mode): "move forward" / "move backward" walk until "stop" (or WALK_MAX_M),
@@ -101,7 +103,7 @@ at start with the read-only motion_switcher CheckMode request (api 1001).
 Requires: pip install unitree_webrtc_connect vosk sounddevice opencv-python numpy pillow
 Run:      python go2_voice.py        (digital twin: python run_with_twin.py; macOS or Windows)
 
-Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11, 1.7.2: 2026-12-13; 1.7.3-1.7.6: 2026-12-17), Version 1.7.6
+Author: Emma L. D. Lieker, 2026-12-10 (1.6.9-1.7.1: 2026-12-11, 1.7.2: 2026-12-13; 1.7.3-1.7.6: 2026-12-17; 1.7.7: 2026-12-18), Version 1.7.7
 """
 
 # =============================================================================
@@ -118,7 +120,7 @@ MIC_SOURCE     = "laptop"       # (user, 2026-12-11) "laptop" = the computer's d
                                 # (EXPERIMENTAL, does NOT work on the Go2 Air: no audio in the 2026-12-11
                                 # test; possibly Pro/EDU only, unconfirmed)
 MIC_SILENT_S   = 2.0            # status window shows the mic in red "(no audio)" after this long without sound
-LANGUAGES      = ["en", "jp"] # one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
+LANGUAGES      = ["en", "jp", "de", "fr", "pl1"] # one or more keys of MODELS; each adds a recogniser (~300 MB RAM)
 # "all"
 # ["en", "de", "jp", "nl"]
 # ["en", "de", "jp", "fr", "es", "it", "nl", "pt", "pl", "ru", "zh", "ko", "hi"]
@@ -149,7 +151,8 @@ PRINT_HEARD    = True           # print every final result (incl. rejected ones)
 # Language switching: say "I speak <language>" in that language (user, 2026-12-10)
 LANG_SWITCH    = True           # False = always listen to all LANGUAGES
 LANG_START     = "all"          # "all" = every language in LANGUAGES at once, or one code from LANGUAGES
-STOPS_ANY_LANGUAGE = True       # stop phrases of every loaded language still work when locked to one
+LOCKED_OTHERS  = "switch"       # locked to one language, the others hear: "switch" = only their "I speak ..."
+                                # phrase | "switch_stop" = + their stop phrases | "off" = nothing (key l only)
 LANG_KEY       = "l"            # key: cycle all -> each language -> all
 LANG_WORDS = {                  # switch phrases (lower case); only languages in LANGUAGES are used
     "en": ["i speak english"],
@@ -850,6 +853,10 @@ if _DOG_MIC and not ROBOT_CONNECT:
     sys.exit('MIC_SOURCE = "dog" needs ROBOT_CONNECT = True')
 _ESTOP, _RESET, _SIT = (_BY_LABEL[x.lower()] for x in (ESTOP_ACTION, RESET_ACTION, SIT_ACTION))
 _STOPS = [_BY_LABEL[x.lower()] for x in STOP_ACTIONS]
+if LOCKED_OTHERS not in ("switch", "switch_stop", "off"):
+    sys.exit(f"LOCKED_OTHERS must be 'switch', 'switch_stop' or 'off', not {LOCKED_OTHERS!r}")
+STOPS_ANY_LANGUAGE = LOCKED_OTHERS == "switch_stop"   # other languages' stops work while locked
+_listen = {"active": "all"}     # language the main loop listens to; read by the recogniser thread
 _KEYMAP = {ord(ESTOP_KEY): _ESTOP, ord(RESET_KEY): _RESET, ord(SIT_KEY): _SIT}
 
 
@@ -877,11 +884,19 @@ def recogniser(audio_q, heard_q, recs):
         data = audio_q.get()
         if data is None:
             return
+        active = _listen["active"]
         for r in recs:
             lang = r["lang"]
-            if not r["rec"].AcceptWaveform(data):
+            use = "rec" if active in ("all", lang) else "rec_small"   # locked: others hear only a few phrases
+            rec = r[use]
+            if rec is None:
                 continue
-            res = json.loads(r["rec"].Result())
+            if r.get("using") != use:                          # switched: start the recogniser clean
+                rec.Reset() if hasattr(rec, "Reset") else None
+                r["using"] = use
+            if not rec.AcceptWaveform(data):
+                continue
+            res = json.loads(rec.Result())
             text = res.get("text", "").strip()
             if not text:
                 continue
@@ -922,7 +937,7 @@ def build_recognisers():
     for lang in LANGUAGES:
         print(f"Loading Vosk model {MODELS[lang]} for {lang!r} (downloaded once)...")
         model = vosk.Model(model_name=MODELS[lang])
-        grammar, cmds, switch, dropped, split = [], [], [], [], []
+        grammar, cmds, switch, dropped, split, small = [], [], [], [], [], []
         words = list(COMMANDS[lang].items()) + [(p, None) for p in (LANG_WORDS.get(lang, []) if LANG_SWITCH else [])]
         for p, lab in words:
             g = split_known(model, lang, p)
@@ -933,6 +948,8 @@ def build_recognisers():
                 split.append(f"{p} -> {g}")
             grammar.append(g)
             (cmds.append((p, _BY_LABEL[lab.lower()])) if lab else switch.append(p))
+            if LOCKED_OTHERS != "off" and (not lab or (STOPS_ANY_LANGUAGE and _BY_LABEL[lab.lower()] in _STOPS)):
+                small.append(g)                                # heard while another language is locked
         for p in DECOY_PHRASES.get(lang, []):                 # heard, but does nothing
             g = split_known(model, lang, p)
             if g is not None:
@@ -950,7 +967,11 @@ def build_recognisers():
             print(f"  WARNING [{lang}] no 'I speak ...' phrase left: use key {LANG_KEY} to switch")
         rec = vosk.KaldiRecognizer(model, ASR_RATE, json.dumps(sorted(set(grammar)) + ["[unk]"], ensure_ascii=False))
         rec.SetWords(True)                                     # per-word "conf" in the result
-        recs.append({"lang": lang, "rec": rec, "cmds": cmds, "switch": switch,
+        rec_small = None
+        if small and LANG_SWITCH and len(LANGUAGES) > 1:      # same model, tiny grammar (no extra RAM)
+            rec_small = vosk.KaldiRecognizer(model, ASR_RATE, json.dumps(sorted(set(small)) + ["[unk]"], ensure_ascii=False))
+            rec_small.SetWords(True)
+        recs.append({"lang": lang, "rec": rec, "rec_small": rec_small, "cmds": cmds, "switch": switch,
                      "pmap": {norm(lang, p): r for p, r in cmds},
                      "smap": {norm(lang, p) for p in switch}})
         print(f"  [{lang}] {len(cmds)} phrases: {', '.join(p for p, _ in cmds)}"
@@ -1273,8 +1294,10 @@ class StatusWindow:
                 (f'      ->  {expl + " " if expl else ""}(switch to {LANG_NAMES.get(lang, lang)})', self.GREY)]
 
     def _others(self, active):
-        """Locked to one language: the other languages' stop and switch phrases still work."""
+        """Locked to one language: the other languages' switch (and with switch_stop, stop) phrases."""
         out = []
+        if LOCKED_OTHERS == "off":
+            return out
         for lang in LANGUAGES:
             if lang == active:
                 continue
@@ -1490,6 +1513,7 @@ def main():
     busy, busy_how, busy_dur, cool_until = None, "", 0.0, 0.0
     pending = None                               # ("action", row, until) or ("mode", m, until)
     active = LANG_START if LANG_SWITCH else "all"   # "all" or one language code
+    _listen["active"] = active
     cands = []                                   # (time, lang, conf, row) waiting for arbitration
     heard, msg, msg_until = {}, "", 0.0          # heard: lang -> (text, conf, result, time)
     print(f"Listening ({MIC_SOURCE} mic){'' if ROBOT_CONNECT else ', NO ROBOT'}. "
@@ -1517,6 +1541,7 @@ def main():
     def set_language(lang, how):
         nonlocal active, cands
         active, cands = lang, []
+        _listen["active"] = lang                         # recogniser thread: others get the tiny grammar
         log.writerow([stamp(), "-", "-", f"language: {lang} ({how})"])
         return f"listening to: {'ALL ' + '+'.join(LANGUAGES) if lang == 'all' else LANG_NAMES.get(lang, lang)}"
 

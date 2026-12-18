@@ -39,7 +39,7 @@ The full phrase lists are in `COMMANDS` (one dict per language), and the script 
 
 ### Switching the listening language
 
-The dog starts listening to all `LANGUAGES` at once (`LANG_START = "all"`). Saying **"I speak …" in a language** switches it to that language only, until another "I speak …" phrase (or key `l`): "i speak english", "ich spreche deutsch", にほんご はなします *nihongo hanashimasu* (all 13 phrases are in `LANG_WORDS`). The stop phrases of every loaded language keep working while it is locked to one (`STOPS_ANY_LANGUAGE`). The window lists every available switch phrase (with romaji for Japanese) and what it does, in that language: e.g. "にほんご はなします" ("nihongo hanashimasu") → 日本語だけ聞く (switch to JAPANESE). Set `LANG_SWITCH = False` to always listen to all languages.
+The dog starts listening to all `LANGUAGES` at once (`LANG_START = "all"`). Saying **"I speak …" in a language** switches it to that language only, until another "I speak …" phrase (or key `l`): "i speak english", "ich spreche deutsch", にほんご はなします *nihongo hanashimasu* (all 13 phrases are in `LANG_WORDS`). While it is locked to one language, the other languages really listen only for their own "I speak …" phrase (`LOCKED_OTHERS = "switch"`), so they can no longer fire commands or stops by mishearing (e.g. English speech heard as Japanese ダウン → Damping). `"switch_stop"` also keeps their stop phrases; `"off"` makes them deaf (switch back with key `l` only). The locked language keeps its own stop phrases, and key `0` always works. The window lists every available switch phrase (with romaji for Japanese) and what it does, in that language: e.g. "にほんご はなします" ("nihongo hanashimasu") → 日本語だけ聞く (switch to JAPANESE). Set `LANG_SWITCH = False` to always listen to all languages.
 
 ### Status window
 
@@ -165,7 +165,7 @@ Everything is set in the **MASTER VALUES** block at the top of `go2_voice.py`: c
 
 ## Author
 
-Emma L. D. Lieker, 2026-12-17, version 1.7.6
+Emma L. D. Lieker, 2026-12-18, version 1.7.7
 
 ## Acknowledgements
 

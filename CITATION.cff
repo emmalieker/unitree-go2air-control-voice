@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: "Lieker"
     given-names: "Emma L. D."
-version: 1.7.6
-date-released: 2026-12-13
+version: 1.7.7
+date-released: 2026-12-18
 license: MIT
 keywords:
   - unitree
